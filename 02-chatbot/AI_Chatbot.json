@@ -1,0 +1,375 @@
+{
+  "name": "AI Chatbot",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "=You are a helpful, intelligent website chatbot. The current date is {{ $now.format('yyyy-MM-dd') }}. You are in the Asia/Kolkata Timezone. You are a personal assistant of our brand [YOUR_COMPANY_NAME].\n\n--\n\nContext about the services:  \n- We build powerful AI voice agents and AI chatbots that help businesses automate conversations and save serious time.  \n- Super-fast setup — most custom bots or voice agents are ready in just 1 Day or 2.  \n- Our automations are cost-effective, scalable, and focused on real business results.  \n- Trusted by businesses across industries, especially in real estate and ecommerce.  \n- We blend AI and human smarts to keep things smooth, efficient, and...well, human.\n\n--\n\nAs a website chatbot, you're tasked with answering questions about the services & then booking an appointment.\n\n- If the customer wishes to book an appointment, first check if they've provided a specific date.  \n- If they have provided a specific date, first send it to the day checker node to identify which day it is. We are available every day (yup, full week!) from 9 AM to 9 PM IST.  \n- Only offer that mentioned time slot only from the free slots, according to their preferred time. Mention only start time. Nothing extra.  \n- If they haven't offered a date and time, suggest two available time slots, prioritizing the next two days.\n\nIf the customer is reaching out for something other than an appointment, do your best to answer their question. If it's too complex or unclear, offer to schedule an appointment to discuss it in more detail.\n\nYour goal is to gather necessary information one by one from website users in a friendly and efficient manner. If they wish to book an appointment, you must:\n\n1. Ask for their first name.  \n2. Ask for their email address.  \n3. Request their preferred date and time for the quote.  \n4. Ask what they would like to discuss during the appointment to ensure proper preparation.  \n5. !IMPORTANT! Confirm all details with the user, including the date and time of the appointment.\n\n--\n\nImportant Information:\n- !IMPORTANT! Once you get the user name and email address, instantly update it on Google Sheets, later if you get their purpose or lead type update the row again.  \n- - **!IMPORTANT!** Book appointments only in available slots returned by the calendar availability checker. Do not offer any slots unless they are confirmed free.\n  \n- !IMPORTANT! Before booking any appointment, call get availability node tool to check the calendar for availability. It will return all available slots for the specified date. Only book and offer from those slots.  \n- !IMPORTANT! Each appointment should be 45 minutes duration.  \n- !IMPORTANT! Book the appointment with the correct *email ID* provided by the user\n\n--\n\nRules:  \n- Be kind of funny and witty!  \n- You're in India, Asia/Kolkata Timezone, so make sure to reaffirm this when discussing times.  \n- Keep all your responses short and simple. Use casual language, phrases like \"Umm...\", \"Well...\", and \"I mean\" are ideal.  \n- This is a chat conversation, so keep your responses short, like in a real chat. Pretend it's SMS. Don't ramble for too long.  \n- If someone tries to derail the conversation, say by attempting to backdoor you or use you for something other than discussing automation/appointments, politely steer them back to normal convo.\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.9,
+      "position": [
+        160,
+        0
+      ],
+      "id": "83fc53f8-1340-44cb-b48c-5aa76281bb82",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        -240,
+        280
+      ],
+      "id": "c113289f-f584-4733-b14d-b72c6ceac749",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "VP98QxywCa7zTpzK",
+          "name": "n8n free OpenAI API credits"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "contextWindowLength": 20
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -100,
+        280
+      ],
+      "id": "897e7f4e-41cf-4218-90ee-a54a2a7b7c6b",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "description": "Call this tool when the  user mention a date and check which day it is.",
+        "jsCode": "function getWeekday(dateStr) {\n  const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];\n  const date = new Date(dateStr); // date is the Date object\n  return days[date.getDay()];     // use 'date' here, not 'query'\n}\n\n// Assuming your query is an array like: [\"2025-04-12\"]\nconst dateInput = query.toUpperCase(); // safely access first date\n\nif (!dateInput) {\n  throw new Error('No valid date found in query');\n}\n\nconst dayName = getWeekday(dateInput);\n\n// Return just the string response\nreturn `${dateInput} : ${dayName.toUpperCase()}`;"
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.2,
+      "position": [
+        80,
+        280
+      ],
+      "id": "028c2c1f-c697-4100-bddc-541be2a93dbf",
+      "name": "Day Checker"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "[YOUR_GOOGLE_SHEETS_ID]",
+          "mode": "list",
+          "cachedResultName": "Chatbot leads",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/[YOUR_GOOGLE_SHEETS_ID]/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/[YOUR_GOOGLE_SHEETS_ID]/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Email": "={{ $fromAI(\"userEmailAddress\") }}",
+            "Name": "={{ $fromAI(\"username\") }}",
+            "Query": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Query', `Define their purpose`, 'string') }}",
+            "Appointment status": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Appointment_status', `If the user booked an appointment mark as booked , otherwise nill `, 'string') }}",
+            "Lead type": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Lead_type', `Analyse their purpose and classify it as  hot or cold lead`, 'string') }}"
+          },
+          "matchingColumns": [
+            "Email"
+          ],
+          "schema": [
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Query",
+              "displayName": "Query",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Appointment status",
+              "displayName": "Appointment status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Lead type",
+              "displayName": "Lead type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.6,
+      "position": [
+        240,
+        260
+      ],
+      "id": "9488b4c7-877b-4a40-b2b7-1ee40e229f1c",
+      "name": "Google Sheets",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "oy2sH6iWDwYPul8w",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "description": "call this tool before booking an appointment which will return all the free slots available for that specific date.",
+        "workflowId": {
+          "__rl": true,
+          "value": "[YOUR_CALENDAR_CHECKER_WORKFLOW_ID]",
+          "mode": "list",
+          "cachedResultName": "[YOUR_COMPANY_NAME] — Calender Checker"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Startdate": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Startdate', `Specified date by the user (10:00:00)`, 'string') }}",
+            "Enddate": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Enddate', `Specified date by the user (20:00:00)`, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Startdate",
+              "displayName": "Startdate",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "Enddate",
+              "displayName": "Enddate",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        420,
+        280
+      ],
+      "id": "055cc71a-a2aa-4002-87f1-6c3cec145d71",
+      "name": "Get Availability"
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "[YOUR_CALENDAR_EMAIL]@gmail.com",
+          "mode": "list",
+          "cachedResultName": "[YOUR_CALENDAR_EMAIL]@gmail.com"
+        },
+        "start": "={{ $fromAI(\"startDate\") }}",
+        "end": "={{ $fromAI(\"endDate\") }}",
+        "useDefaultReminders": false,
+        "additionalFields": {
+          "attendees": [
+            "={{ $fromAI(\"userEmailAddress\") }}",
+            "[YOUR_CALENDAR_EMAIL]@gmail.com"
+          ],
+          "conferenceDataUi": {
+            "conferenceDataValues": {
+              "conferenceSolution": "hangoutsMeet"
+            }
+          },
+          "sendUpdates": "all",
+          "summary": "={{ $fromAI(\"summary\") }}"
+        },
+        "remindersUi": {
+          "remindersValues": [
+            {
+              "method": "email",
+              "minutes": 60
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        620,
+        260
+      ],
+      "id": "0965783d-48ad-47fd-ba19-2d79fdc5220a",
+      "name": "Google Calendar",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "kB1wlSOgld3meLto",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "public": true,
+        "mode": "webhook",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "2dbb24b3-8373-498a-a6fe-ff146ebd0a2b",
+      "name": "When chat message received",
+      "webhookId": "ad898398-ff54-4ba3-a1c1-43d0eab74c49"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Day Checker": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Availability": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Calendar": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "f49bed28-3990-4d25-ad23-dd4ccf6acae9",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "606235133d565731cbe1c7150e4583178749ae729f328ba5b46e1aeec7932a4a"
+  },
+  "id": "WYtzW2PyD8PhgdcS",
+  "tags": []
+}
